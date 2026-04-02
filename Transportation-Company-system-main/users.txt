@@ -1,0 +1,5 @@
+Jana_H,jana@comany.com,password123,Employee
+Sama_A,sama@company.com,A2022005,Employee
+Ali_M,ali@company.com,User1289,passenger
+Ahmed_G,ahmed@company.com,h555,Employee
+Aseel_M,assel@company.com,d90h000,passenger

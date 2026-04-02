@@ -1,0 +1,3 @@
+Bus,50seat,jAN123
+minibus,20seat,SAM559
+Limousine,12seat,ASi556
