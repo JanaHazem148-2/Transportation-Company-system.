@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TransitOps — Transportation System</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #0d0f12;
+    --bg2:      #141720;
+    --bg3:      #1c2030;
+    --bg4:      #242840;
+    --line:     #2a2e42;
+    --text:     #e8eaf0;
+    --muted:    #606880;
+    --accent:   #4f8ef7;
+    --accent2:  #f7c94f;
+    --green:    #4fcf89;
+    --red:      #f7574f;
+    --purple:   #a478f7;
+    --font-mono: 'IBM Plex Mono', monospace;
+    --font-sans: 'IBM Plex Sans', sans-serif;
+    --radius:   6px;
+    --transition: 180ms ease;
+  }
+
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 14px; line-height: 1.6; }
+
+  /* ── Layout ── */
+  .app { display: grid; grid-template-columns: 220px 1fr; grid-template-rows: 52px 1fr; height: 100vh; }
+
+  /* ── Top bar ── */
+  .topbar {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; gap: 16px;
+    padding: 0 24px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--line);
+  }
+  .logo { font-family: var(--font-mono); font-size: 13px; font-weight: 600; letter-spacing: .08em; color: var(--accent2); }
+  .logo span { color: var(--muted); font-weight: 400; }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 20px; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .status-label { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+  .user-badge { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--bg4); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 10px; color: var(--accent); }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    background: var(--bg2);
+    border-right: 1px solid var(--line);
+    padding: 20px 0;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .sidebar-label {
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: .12em;
+    color: var(--muted); padding: 12px 20px 6px; text-transform: uppercase;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 20px; cursor: pointer;
+    border-left: 2px solid transparent;
+    transition: var(--transition); font-size: 13px; color: var(--muted);
+  }
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+  .nav-item.active { background: var(--bg3); color: var(--text); border-left-color: var(--accent); }
+  .nav-item .icon { font-size: 15px; width: 18px; text-align: center; }
+  .nav-count { margin-left: auto; font-family: var(--font-mono); font-size: 10px; background: var(--bg4); color: var(--muted); padding: 1px 6px; border-radius: 10px; }
+
+  /* ── Main ── */
+  .main { overflow-y: auto; padding: 28px 32px; display: flex; flex-direction: column; gap: 28px; }
+
+  /* ── Page header ── */
+  .page-header { display: flex; align-items: flex-end; justify-content: space-between; }
+  .page-title { font-family: var(--font-mono); font-size: 20px; font-weight: 600; color: var(--text); }
+  .page-subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* ── Stats row ── */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .stat-card {
+    background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 16px 18px; position: relative; overflow: hidden;
+  }
+  .stat-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: var(--accent-color, var(--accent));
+  }
+  .stat-label { font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em; color: var(--muted); text-transform: uppercase; }
+  .stat-value { font-family: var(--font-mono); font-size: 28px; font-weight: 600; color: var(--text); margin-top: 4px; line-height: 1; }
+  .stat-sub { font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+  /* ── Panel ── */
+  .panel { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 20px; border-bottom: 1px solid var(--line);
+    background: var(--bg3);
+  }
+  .panel-title { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; color: var(--accent2); text-transform: uppercase; }
+
+  /* ── Toolbar ── */
+  .toolbar { display: flex; gap: 10px; align-items: center; }
+  .search-wrap { position: relative; }
+  .search-wrap input {
+    background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius);
+    color: var(--text); font-family: var(--font-sans); font-size: 13px;
+    padding: 7px 12px 7px 32px; width: 220px; outline: none;
+    transition: var(--transition);
+  }
+  .search-wrap input:focus { border-color: var(--accent); }
+  .search-wrap::before { content: '⌕'; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 15px; pointer-events: none; }
+  .btn {
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 14px; border-radius: var(--radius);
+    font-family: var(--font-sans); font-size: 12px; font-weight: 500;
+    cursor: pointer; border: none; transition: var(--transition);
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #6a9ef8; }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  .btn-ghost:hover { background: var(--bg3); color: var(--text); }
+  .btn-danger { background: transparent; color: var(--red); border: 1px solid var(--red); }
+  .btn-danger:hover { background: var(--red); color: #fff; }
+
+  /* ── Table ── */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--muted); padding: 10px 16px; text-align: left; border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  td { padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--text); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--bg3); }
+  .mono { font-family: var(--font-mono); font-size: 12px; }
+  .badge {
+    display: inline-block; padding: 2px 9px; border-radius: 20px;
+    font-family: var(--font-mono); font-size: 10px; font-weight: 500; letter-spacing: .04em;
+  }
+  .badge-green  { background: rgba(79,207,137,.12); color: var(--green);  border: 1px solid rgba(79,207,137,.25); }
+  .badge-accent { background: rgba(79,142,247,.12); color: var(--accent); border: 1px solid rgba(79,142,247,.25); }
+  .badge-yellow { background: rgba(247,201,79,.12); color: var(--accent2); border: 1px solid rgba(247,201,79,.25); }
+  .badge-purple { background: rgba(164,120,247,.12); color: var(--purple); border: 1px solid rgba(164,120,247,.25); }
+  .badge-red    { background: rgba(247,87,79,.12);  color: var(--red);    border: 1px solid rgba(247,87,79,.25); }
+  .row-actions { display: flex; gap: 6px; opacity: 0; transition: var(--transition); }
+  tr:hover .row-actions { opacity: 1; }
+  .icon-btn { background: none; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); cursor: pointer; padding: 3px 6px; font-size: 12px; transition: var(--transition); }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .icon-btn.del:hover { border-color: var(--red); color: var(--red); }
+
+  /* ── Empty state ── */
+  .empty { text-align: center; padding: 48px 20px; color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
+
+  /* ── Modal ── */
+  .modal-bg {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6);
+    backdrop-filter: blur(4px); z-index: 100; align-items: center; justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--bg2); border: 1px solid var(--line); border-radius: 10px;
+    width: 440px; max-width: 95vw; animation: slideUp .18s ease;
+  }
+  @keyframes slideUp { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px; border-bottom: 1px solid var(--line);
+  }
+  .modal-title { font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--accent2); }
+  .modal-close { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: 4px; }
+  .modal-close:hover { background: var(--bg3); color: var(--text); }
+  .modal-body { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  .modal-footer { padding: 14px 20px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 10px; }
+  .form-row { display: flex; flex-direction: column; gap: 5px; }
+  .form-label { font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+  .form-input, .form-select {
+    background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius);
+    color: var(--text); font-family: var(--font-sans); font-size: 13px;
+    padding: 8px 12px; outline: none; transition: var(--transition); width: 100%;
+  }
+  .form-input:focus, .form-select:focus { border-color: var(--accent); }
+  .form-select option { background: var(--bg2); }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed; bottom: 24px; right: 24px; z-index: 200;
+    background: var(--bg3); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 12px 18px; font-size: 13px; font-family: var(--font-mono);
+    transform: translateY(10px); opacity: 0; transition: all .25s ease;
+    pointer-events: none;
+  }
+  #toast.show { transform: none; opacity: 1; }
+
+  /* ── Dashboard grid ── */
+  .dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .fleet-item {
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 16px; border-bottom: 1px solid var(--line);
+  }
+  .fleet-item:last-child { border-bottom: none; }
+  .fleet-icon {
+    width: 38px; height: 38px; border-radius: var(--radius);
+    background: var(--bg4); display: flex; align-items: center; justify-content: center;
+    font-size: 18px; border: 1px solid var(--line);
+  }
+  .fleet-name { font-size: 13px; font-weight: 500; }
+  .fleet-meta { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+  .fleet-plate { margin-left: auto; font-family: var(--font-mono); font-size: 11px; color: var(--accent2); background: var(--bg4); padding: 2px 8px; border-radius: 4px; border: 1px solid var(--line); }
+
+  .scroll-fade { animation: fadeIn .25s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="logo">TRANSIT<span>OPS</span></div>
+    <div style="width:1px;height:20px;background:var(--line)"></div>
+    <span style="font-family:var(--font-mono);font-size:11px;color:var(--muted)">v1.0.0</span>
+    <div class="topbar-right">
+      <div class="status-dot"></div>
+      <span class="status-label">SYSTEM ONLINE</span>
+      <div class="user-badge">
+        <div class="avatar">JH</div>
+        <span>Jana_H</span>
+        <span class="badge badge-green" style="font-size:9px">Employee</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="sidebar-label">Main</div>
+    <div class="nav-item active" data-page="dashboard" onclick="nav(this)">
+      <span class="icon">◈</span> Dashboard
+    </div>
+    <div class="sidebar-label">Management</div>
+    <div class="nav-item" data-page="passengers" onclick="nav(this)">
+      <span class="icon">✈</span> Passengers
+      <span class="nav-count" id="cnt-passengers">4</span>
+    </div>
+    <div class="nav-item" data-page="employees" onclick="nav(this)">
+      <span class="icon">◎</span> Employees
+      <span class="nav-count" id="cnt-employees">3</span>
+    </div>
+    <div class="nav-item" data-page="vehicles" onclick="nav(this)">
+      <span class="icon">⬡</span> Vehicles
+      <span class="nav-count" id="cnt-vehicles">3</span>
+    </div>
+    <div class="nav-item" data-page="users" onclick="nav(this)">
+      <span class="icon">⊕</span> Users
+      <span class="nav-count" id="cnt-users">5</span>
+    </div>
+  </nav>
+
+  <!-- Main content -->
+  <main class="main" id="main-area"></main>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal-bg" id="modal-bg" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <div class="modal-head">
+      <span class="modal-title" id="modal-title">Add Record</span>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="modal-save" onclick="saveRecord()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ── Data ──────────────────────────────────────────────────
+const db = {
+  passengers: [
+    { id: 'JJ14820', name: 'Jana',    pid: '12345', cls: 'Economy',    dest: 'Flight to Paris',  user: 'Jana_H',     pass: 'JJ14820'   },
+    { id: 'pass6070',name: 'Fahd',    pid: '54321', cls: 'FirstClass', dest: 'Flight to London', user: 'Fahd_A',     pass: 'pass6070'  },
+    { id: '66kkjj',  name: 'Sama',    pid: '14902', cls: 'FirstClass', dest: 'Flight to Egypt',  user: 'Sama_D',     pass: '66kkjj'    },
+    { id: '4454kkk', name: 'Mohamed', pid: '13409', cls: 'Economy',    dest: 'Flight to Italy',  user: 'mohamed_A',  pass: '4454kkk'   },
+  ],
+  employees: [
+    { id: '23101378', name: 'Khaled' },
+    { id: '22100087', name: 'Hamdy'  },
+    { id: '2036679',  name: 'Ahmad'  },
+  ],
+  vehicles: [
+    { type: 'Bus',       capacity: '50', plate: 'JAN123' },
+    { type: 'Minibus',   capacity: '20', plate: 'SAM559' },
+    { type: 'Limousine', capacity: '12', plate: 'ASI556' },
+  ],
+  users: [
+    { username: 'Jana_H',   email: 'jana@company.com',  pass: 'password123', role: 'Employee'  },
+    { username: 'Sama_A',   email: 'sama@company.com',  pass: 'A2022005',    role: 'Employee'  },
+    { username: 'Ali_M',    email: 'ali@company.com',   pass: 'User1289',    role: 'Passenger' },
+    { username: 'Ahmed_G',  email: 'ahmed@company.com', pass: 'h555',        role: 'Employee'  },
+    { username: 'Aseel_M',  email: 'assel@company.com', pass: 'd90h000',     role: 'Passenger' },
+  ],
+};
+
+let currentPage = 'dashboard';
+let editTarget = null;
+
+// ── Navigation ──────────────────────────────────────────────
+function nav(el) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  el.classList.add('active');
+  currentPage = el.dataset.page;
+  render();
+}
+
+function render() {
+  const area = document.getElementById('main-area');
+  area.innerHTML = '';
+  area.className = 'main scroll-fade';
+  if (currentPage === 'dashboard') renderDashboard(area);
+  else if (currentPage === 'passengers') renderPassengers(area);
+  else if (currentPage === 'employees') renderEmployees(area);
+  else if (currentPage === 'vehicles') renderVehicles(area);
+  else if (currentPage === 'users') renderUsers(area);
+  updateCounts();
+}
+
+function updateCounts() {
+  document.getElementById('cnt-passengers').textContent = db.passengers.length;
+  document.getElementById('cnt-employees').textContent  = db.employees.length;
+  document.getElementById('cnt-vehicles').textContent   = db.vehicles.length;
+  document.getElementById('cnt-users').textContent      = db.users.length;
+}
+
+// ── Dashboard ────────────────────────────────────────────────
+function renderDashboard(area) {
+  const firstClass = db.passengers.filter(p => p.cls === 'FirstClass').length;
+  const economy    = db.passengers.filter(p => p.cls === 'Economy').length;
+  const totalSeats = db.vehicles.reduce((a, v) => a + parseInt(v.capacity), 0);
+  const employees  = db.employees.length;
+
+  area.innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="page-title">Dashboard</div>
+        <div class="page-subtitle">System overview — all entities</div>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card" style="--accent-color:var(--accent)">
+        <div class="stat-label">Passengers</div>
+        <div class="stat-value">${db.passengers.length}</div>
+        <div class="stat-sub">${firstClass} first class · ${economy} economy</div>
+      </div>
+      <div class="stat-card" style="--accent-color:var(--green)">
+        <div class="stat-label">Employees</div>
+        <div class="stat-value">${employees}</div>
+        <div class="stat-sub">Active staff members</div>
+      </div>
+      <div class="stat-card" style="--accent-color:var(--accent2)">
+        <div class="stat-label">Fleet</div>
+        <div class="stat-value">${db.vehicles.length}</div>
+        <div class="stat-sub">${totalSeats} total seats</div>
+      </div>
+      <div class="stat-card" style="--accent-color:var(--purple)">
+        <div class="stat-label">Users</div>
+        <div class="stat-value">${db.users.length}</div>
+        <div class="stat-sub">${db.users.filter(u=>u.role==='Employee').length} employees · ${db.users.filter(u=>u.role==='Passenger').length} passengers</div>
+      </div>
+    </div>
+
+    <div class="dash-grid">
+      <div class="panel">
+        <div class="panel-head"><span class="panel-title">Recent Passengers</span></div>
+        ${db.passengers.map(p => `
+          <div class="fleet-item">
+            <div class="fleet-icon">${p.cls === 'FirstClass' ? '⭑' : '◉'}</div>
+            <div>
+              <div class="fleet-name">${p.name}</div>
+              <div class="fleet-meta">${p.dest}</div>
+            </div>
+            <div style="margin-left:auto"><span class="badge ${p.cls === 'FirstClass' ? 'badge-purple' : 'badge-accent'}">${p.cls === 'FirstClass' ? 'First' : 'Economy'}</span></div>
+          </div>`).join('')}
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><span class="panel-title">Fleet Status</span></div>
+        ${db.vehicles.map(v => `
+          <div class="fleet-item">
+            <div class="fleet-icon">${v.type === 'Bus' ? '🚌' : v.type === 'Minibus' ? '🚐' : '🚗'}</div>
+            <div>
+              <div class="fleet-name">${v.type}</div>
+              <div class="fleet-meta">${v.capacity} seats</div>
+            </div>
+            <span class="fleet-plate">${v.plate}</span>
+          </div>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
+// ── Passengers ───────────────────────────────────────────────
+function renderPassengers(area) {
+  area.innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="page-title">Passengers</div>
+        <div class="page-subtitle">${db.passengers.length} registered passengers</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title">All Passengers</span>
+        <div class="toolbar">
+          <div class="search-wrap"><input type="text" placeholder="Search…" oninput="filterTable(this,'pass-tbody')" /></div>
+          <button class="btn btn-primary" onclick="openAdd('passengers')">+ Add Passenger</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Name</th><th>Passenger ID</th><th>Class</th><th>Destination</th><th>Username</th><th>Ticket ID</th><th></th>
+          </tr></thead>
+          <tbody id="pass-tbody">
+            ${db.passengers.map((p, i) => `<tr>
+              <td><span style="font-weight:500">${p.name}</span></td>
+              <td><span class="mono">${p.pid}</span></td>
+              <td><span class="badge ${p.cls === 'FirstClass' ? 'badge-purple' : 'badge-accent'}">${p.cls === 'FirstClass' ? 'First Class' : 'Economy'}</span></td>
+              <td>${p.dest}</td>
+              <td><span class="mono">${p.user}</span></td>
+              <td><span class="mono">${p.id}</span></td>
+              <td><div class="row-actions">
+                <button class="icon-btn" onclick="openEdit('passengers',${i})">✎</button>
+                <button class="icon-btn del" onclick="deleteRecord('passengers',${i})">✕</button>
+              </div></td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+// ── Employees ────────────────────────────────────────────────
+function renderEmployees(area) {
+  area.innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="page-title">Employees</div>
+        <div class="page-subtitle">${db.employees.length} active staff members</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Staff Directory</span>
+        <div class="toolbar">
+          <div class="search-wrap"><input type="text" placeholder="Search…" oninput="filterTable(this,'emp-tbody')" /></div>
+          <button class="btn btn-primary" onclick="openAdd('employees')">+ Add Employee</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Employee ID</th><th>Status</th><th></th></tr></thead>
+          <tbody id="emp-tbody">
+            ${db.employees.map((e, i) => `<tr>
+              <td>
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div class="avatar" style="width:32px;height:32px;font-size:11px">${e.name.slice(0,2).toUpperCase()}</div>
+                  <span style="font-weight:500">${e.name}</span>
+                </div>
+              </td>
+              <td><span class="mono">${e.id}</span></td>
+              <td><span class="badge badge-green">Active</span></td>
+              <td><div class="row-actions">
+                <button class="icon-btn" onclick="openEdit('employees',${i})">✎</button>
+                <button class="icon-btn del" onclick="deleteRecord('employees',${i})">✕</button>
+              </div></td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+// ── Vehicles ────────────────────────────────────────────────
+const vehicleIcon = { 'Bus':'🚌', 'Minibus':'🚐', 'Limousine':'🚗' };
+function renderVehicles(area) {
+  area.innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="page-title">Fleet</div>
+        <div class="page-subtitle">${db.vehicles.length} vehicles registered</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Vehicle Registry</span>
+        <div class="toolbar">
+          <div class="search-wrap"><input type="text" placeholder="Search…" oninput="filterTable(this,'veh-tbody')" /></div>
+          <button class="btn btn-primary" onclick="openAdd('vehicles')">+ Add Vehicle</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Type</th><th>Capacity</th><th>License Plate</th><th>Status</th><th></th></tr></thead>
+          <tbody id="veh-tbody">
+            ${db.vehicles.map((v, i) => `<tr>
+              <td>
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div class="fleet-icon" style="width:32px;height:32px;font-size:15px">${vehicleIcon[v.type] || '🚘'}</div>
+                  <span style="font-weight:500">${v.type}</span>
+                </div>
+              </td>
+              <td><span class="mono">${v.capacity} seats</span></td>
+              <td><span class="fleet-plate">${v.plate}</span></td>
+              <td><span class="badge badge-green">Available</span></td>
+              <td><div class="row-actions">
+                <button class="icon-btn" onclick="openEdit('vehicles',${i})">✎</button>
+                <button class="icon-btn del" onclick="deleteRecord('vehicles',${i})">✕</button>
+              </div></td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+// ── Users ───────────────────────────────────────────────────
+function renderUsers(area) {
+  area.innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="page-title">Users</div>
+        <div class="page-subtitle">${db.users.length} user accounts</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Account Management</span>
+        <div class="toolbar">
+          <div class="search-wrap"><input type="text" placeholder="Search…" oninput="filterTable(this,'user-tbody')" /></div>
+          <button class="btn btn-primary" onclick="openAdd('users')">+ Add User</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Password</th><th></th></tr></thead>
+          <tbody id="user-tbody">
+            ${db.users.map((u, i) => `<tr>
+              <td>
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div class="avatar" style="width:28px;height:28px;font-size:10px">${u.username.slice(0,2).toUpperCase()}</div>
+                  <span class="mono">${u.username}</span>
+                </div>
+              </td>
+              <td style="color:var(--muted)">${u.email}</td>
+              <td><span class="badge ${u.role === 'Employee' ? 'badge-green' : 'badge-yellow'}">${u.role}</span></td>
+              <td><span class="mono" style="color:var(--muted)">••••••••</span></td>
+              <td><div class="row-actions">
+                <button class="icon-btn" onclick="openEdit('users',${i})">✎</button>
+                <button class="icon-btn del" onclick="deleteRecord('users',${i})">✕</button>
+              </div></td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+// ── Filter ───────────────────────────────────────────────────
+function filterTable(input, tbodyId) {
+  const q = input.value.toLowerCase();
+  document.querySelectorAll(`#${tbodyId} tr`).forEach(tr => {
+    tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+// ── Modal ────────────────────────────────────────────────────
+const schemas = {
+  passengers: [
+    { key: 'name',  label: 'Full Name',    type: 'text' },
+    { key: 'pid',   label: 'Passenger ID', type: 'text' },
+    { key: 'cls',   label: 'Ticket Class', type: 'select', opts: ['Economy', 'FirstClass'] },
+    { key: 'dest',  label: 'Destination',  type: 'text' },
+    { key: 'user',  label: 'Username',     type: 'text' },
+    { key: 'pass',  label: 'Password',     type: 'text' },
+    { key: 'id',    label: 'Ticket ID',    type: 'text' },
+  ],
+  employees: [
+    { key: 'name', label: 'Full Name',   type: 'text' },
+    { key: 'id',   label: 'Employee ID', type: 'text' },
+  ],
+  vehicles: [
+    { key: 'type',     label: 'Vehicle Type', type: 'select', opts: ['Bus', 'Minibus', 'Limousine'] },
+    { key: 'capacity', label: 'Seat Capacity', type: 'text' },
+    { key: 'plate',    label: 'License Plate', type: 'text' },
+  ],
+  users: [
+    { key: 'username', label: 'Username', type: 'text'   },
+    { key: 'email',    label: 'Email',    type: 'text'   },
+    { key: 'pass',     label: 'Password', type: 'text'   },
+    { key: 'role',     label: 'Role',     type: 'select', opts: ['Employee', 'Passenger'] },
+  ],
+};
+
+let modalEntity = null;
+let modalIndex  = null;
+
+function openAdd(entity) {
+  modalEntity = entity; modalIndex = null; editTarget = null;
+  document.getElementById('modal-title').textContent = `Add ${entity.slice(0,-1).replace(/^\w/, c=>c.toUpperCase())}`;
+  buildForm(entity, null);
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+function openEdit(entity, idx) {
+  modalEntity = entity; modalIndex = idx;
+  const record = db[entity][idx];
+  document.getElementById('modal-title').textContent = `Edit Record`;
+  buildForm(entity, record);
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+function buildForm(entity, record) {
+  const body = document.getElementById('modal-body');
+  body.innerHTML = schemas[entity].map(f => {
+    const val = record ? (record[f.key] || '') : '';
+    if (f.type === 'select') {
+      return `<div class="form-row">
+        <label class="form-label">${f.label}</label>
+        <select class="form-select" data-key="${f.key}">
+          ${f.opts.map(o => `<option value="${o}" ${val===o?'selected':''}>${o}</option>`).join('')}
+        </select>
+      </div>`;
+    }
+    return `<div class="form-row">
+      <label class="form-label">${f.label}</label>
+      <input class="form-input" type="text" data-key="${f.key}" value="${val}" placeholder="${f.label}"/>
+    </div>`;
+  }).join('');
+}
+
+function saveRecord() {
+  const inputs = document.querySelectorAll('#modal-body [data-key]');
+  const record = {};
+  inputs.forEach(el => { record[el.dataset.key] = el.value.trim(); });
+  const emptyField = Object.entries(record).find(([,v]) => !v);
+  if (emptyField) { toast('All fields are required.', 'red'); return; }
+
+  if (modalIndex !== null) {
+    db[modalEntity][modalIndex] = record;
+    toast('Record updated successfully.');
+  } else {
+    db[modalEntity].push(record);
+    toast('Record added successfully.');
+  }
+  closeModal();
+  render();
+}
+
+function deleteRecord(entity, idx) {
+  if (!confirm(`Delete this ${entity.slice(0,-1)}?`)) return;
+  db[entity].splice(idx, 1);
+  toast('Record deleted.');
+  render();
+}
+
+function closeModal(e) {
+  if (e && e.target !== document.getElementById('modal-bg')) return;
+  document.getElementById('modal-bg').classList.remove('open');
+}
+
+// ── Toast ─────────────────────────────────────────────────
+function toast(msg, type) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.color = type === 'red' ? 'var(--red)' : 'var(--green)';
+  el.style.borderColor = type === 'red' ? 'rgba(247,87,79,.3)' : 'rgba(79,207,137,.3)';
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ── Boot ──────────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
